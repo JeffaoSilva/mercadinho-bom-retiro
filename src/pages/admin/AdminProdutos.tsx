@@ -497,6 +497,7 @@ const AdminProdutos = () => {
           console.error("Erro ao registrar entrada:", err);
           const mensagem = err?.message || "Erro desconhecido ao registrar entrada";
           toast.error(`Erro na entrada: ${mensagem}`);
+          return;
         }
       } else {
         // Sem entrada inicial

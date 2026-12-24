@@ -143,9 +143,10 @@ const CameraScanner = ({
           variant="ghost"
           size="icon"
           onClick={handleClose}
-          className="text-white hover:bg-white/20"
+          aria-label="Fechar câmera"
+          className="h-20 w-20 shrink-0 text-white hover:bg-white/20 [&_svg]:size-8"
         >
-          <X className="w-6 h-6" />
+          <X className="w-8 h-8" />
         </Button>
       </div>
 
