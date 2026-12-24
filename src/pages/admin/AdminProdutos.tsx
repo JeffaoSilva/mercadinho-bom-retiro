@@ -49,6 +49,7 @@ const AdminProdutos = () => {
   const { isAuthenticated, loading: authLoading } = useAdminAuth();
   const [produtos, setProdutos] = useState<Produto[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [showDisponiveis, setShowDisponiveis] = useState(true);
   const [showEsgotados, setShowEsgotados] = useState(false);
@@ -135,38 +136,58 @@ const AdminProdutos = () => {
   }, [isAuthenticated, authLoading, navigate, focusCodigoEntrada]);
 
   const loadProdutos = async () => {
-    // Buscar produtos (incluindo inativos para admin)
-    const { data: produtosData, error: produtosError } = await supabase
-      .from("produtos")
-      .select("*")
-      .order("nome");
+    setLoading(true);
+    setLoadError(null);
+    let mensagemErro = "Erro ao carregar produtos. Recarregue a página para tentar novamente.";
 
-    if (produtosError) {
-      toast.error("Erro ao carregar produtos");
-      return;
+    try {
+      // Buscar produtos (incluindo inativos para admin)
+      const { data: produtosData, error: produtosError } = await supabase
+        .from("produtos")
+        .select("*")
+        .order("nome");
+
+      if (produtosError) throw produtosError;
+
+      mensagemErro = "Erro ao carregar o estoque completo. Nenhum resultado parcial foi exibido. Recarregue a página para tentar novamente.";
+
+      // Somar todas as páginas de prateleiras ativas, em ordem única e estável.
+      const tamanhoPagina = 1000;
+      const somaPrateleiras = new Map<number, number>();
+      for (let inicio = 0; ; inicio += tamanhoPagina) {
+        const { data: prateleirasData, error: prateleirasError } = await supabase
+          .from("prateleiras_produtos")
+          .select("produto_id, quantidade_prateleira")
+          .eq("ativo", true)
+          .order("id", { ascending: true })
+          .range(inicio, inicio + tamanhoPagina - 1);
+
+        if (prateleirasError) throw prateleirasError;
+        if (!prateleirasData) throw new Error("Consulta de prateleiras sem dados");
+
+        for (const p of prateleirasData) {
+          const atual = somaPrateleiras.get(p.produto_id) || 0;
+          somaPrateleiras.set(p.produto_id, atual + p.quantidade_prateleira);
+        }
+
+        if (prateleirasData.length < tamanhoPagina) break;
+      }
+
+      // quantidade_total = central + prateleiras (não considera lotes)
+      const produtosComTotal = (produtosData || []).map((prod) => ({
+        ...prod,
+        quantidade_total: prod.quantidade_atual + (somaPrateleiras.get(prod.id) || 0),
+      }));
+
+      // Publicar a lista somente após carregar todas as páginas com sucesso.
+      setProdutos(produtosComTotal);
+    } catch {
+      setProdutos([]);
+      setLoadError(mensagemErro);
+      toast.error(mensagemErro);
+    } finally {
+      setLoading(false);
     }
-
-    // Buscar soma de quantidade_prateleira por produto_id (apenas ativos)
-    const { data: prateleirasData } = await supabase
-      .from("prateleiras_produtos")
-      .select("produto_id, quantidade_prateleira")
-      .eq("ativo", true);
-
-    // Montar mapa de soma por produto_id
-    const somaPrateleiras = new Map<number, number>();
-    for (const p of prateleirasData || []) {
-      const atual = somaPrateleiras.get(p.produto_id) || 0;
-      somaPrateleiras.set(p.produto_id, atual + p.quantidade_prateleira);
-    }
-
-    // quantidade_total = central + prateleiras (não considera lotes)
-    const produtosComTotal = (produtosData || []).map((prod) => ({
-      ...prod,
-      quantidade_total: prod.quantidade_atual + (somaPrateleiras.get(prod.id) || 0),
-    }));
-
-    setProdutos(produtosComTotal);
-    setLoading(false);
   };
 
   // Abrir edição via query param ?editar=<id>
@@ -746,7 +767,11 @@ const AdminProdutos = () => {
         </div>
 
         {/* Tabela ou mensagem de filtro */}
-        {!showDisponiveis && !showEsgotados ? (
+        {loadError ? (
+          <div role="alert" className="border rounded-lg p-8 text-center text-destructive">
+            {loadError}
+          </div>
+        ) : !showDisponiveis && !showEsgotados ? (
           <div className="border rounded-lg p-8 text-center text-muted-foreground">
             Selecione um filtro acima.
           </div>
