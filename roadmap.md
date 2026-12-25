@@ -3,7 +3,7 @@
 ## Fechamento das janelas
 - [x] Identificar implementações e ampliar X/área de toque sem alterar os formulários.
 - [x] Bloquear fechamento externo e preservar formulário após falha de entrada inicial.
-- [ ] Validar toque externo, fechamento explícito e preservação em erros em testes isolados.
+- [x] Validar toque externo, fechamento explícito e preservação em erros em testes isolados (computador e tablet; seis implementações).
 
 ## PIX PagBank — Finalização transacional
 - [x] Migration aplicada (compra_id + índice único parcial + RPC + grants)
