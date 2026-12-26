@@ -1,5 +1,9 @@
 # Roadmap
 
+## Preços na reposição
+- [x] Corrigir identidade da prateleira, soma do estoque e preço global somente na reposição.
+- [x] Validar exemplo obrigatório, variações de preço, históricos e falhas em 13 casos isolados; regressão da Entrada Inicial aprovada.
+
 ## Fechamento das janelas
 - [x] Identificar implementações e ampliar X/área de toque sem alterar os formulários.
 - [x] Bloquear fechamento externo e preservar formulário após falha de entrada inicial.

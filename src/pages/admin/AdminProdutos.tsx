@@ -288,7 +288,7 @@ const AdminProdutos = () => {
     return true;
   };
 
-  const executarEntrada = async (produtoId: number, entrada: typeof entradaForm) => {
+  const executarEntrada = async (produtoId: number, entrada: typeof entradaForm, reposicao = false) => {
     const qtdTotal = parseInt(entrada.quantidadeTotal) || 0;
     const central = parseInt(entrada.rateioCentral) || 0;
     const bomRetiro = parseInt(entrada.rateioBomRetiro) || 0;
@@ -310,11 +310,16 @@ const AdminProdutos = () => {
     if (entradaError) throw entradaError;
 
     // B) Atualizar produto com novos preços e quantidade central
-    const { data: produtoAtual } = await supabase
+    const { data: produtoAtual, error: leituraProdutoError } = await supabase
       .from("produtos")
       .select("quantidade_atual")
       .eq("id", produtoId)
       .single();
+
+    if (reposicao) {
+      if (leituraProdutoError) throw leituraProdutoError;
+      if (!produtoAtual) throw new Error("Produto não encontrado para reposição");
+    }
 
     const novaQtdCentral = (produtoAtual?.quantidade_atual || 0) + central;
 
@@ -329,6 +334,16 @@ const AdminProdutos = () => {
 
     if (produtoError) throw produtoError;
 
+    // Apenas reposição: propagar o preço global, mesmo para lojas sem rateio.
+    if (reposicao) {
+      const { error: precoPrateleirasError } = await supabase
+        .from("prateleiras_produtos")
+        .update({ preco_venda_prateleira: precoVendaNum, atualizado_em: new Date().toISOString() })
+        .eq("produto_id", produtoId)
+        .eq("ativo", true);
+      if (precoPrateleirasError) throw precoPrateleirasError;
+    }
+
     // C) Upsert nas prateleiras por mercadinho
     const rateios = [
       { mercadinho_id: 1, quantidade: bomRetiro }, // Bom Retiro
@@ -338,13 +353,15 @@ const AdminProdutos = () => {
     for (const rateio of rateios) {
       if (rateio.quantidade <= 0) continue;
 
-      const { data: atual } = await supabase
+      let consultaPrateleira = supabase
         .from("prateleiras_produtos")
         .select("quantidade_prateleira")
         .eq("mercadinho_id", rateio.mercadinho_id)
-        .eq("produto_id", produtoId)
-        .eq("preco_venda_prateleira", precoVendaNum)
-        .maybeSingle();
+        .eq("produto_id", produtoId);
+      // Preservar o caminho da Entrada Inicial; reposição usa a identidade única.
+      if (!reposicao) consultaPrateleira = consultaPrateleira.eq("preco_venda_prateleira", precoVendaNum);
+      const { data: atual, error: leituraPrateleiraError } = await consultaPrateleira.maybeSingle();
+      if (reposicao && leituraPrateleiraError) throw leituraPrateleiraError;
 
       const qtdNova = (atual?.quantidade_prateleira || 0) + rateio.quantidade;
 
@@ -360,7 +377,7 @@ const AdminProdutos = () => {
             atualizado_em: new Date().toISOString(),
           },
           {
-            onConflict: "mercadinho_id,produto_id,preco_venda_prateleira",
+            onConflict: reposicao ? "mercadinho_id,produto_id" : "mercadinho_id,produto_id,preco_venda_prateleira",
             ignoreDuplicates: false,
           }
         );
@@ -377,7 +394,10 @@ const AdminProdutos = () => {
         preco_compra_lote: precoCompraNum,
         ativo: true,
       });
-      if (loteError) console.error("Erro ao criar lote:", loteError);
+      if (loteError) {
+        if (reposicao) throw loteError;
+        console.error("Erro ao criar lote:", loteError);
+      }
     }
   };
 
@@ -637,7 +657,7 @@ const AdminProdutos = () => {
     setSalvandoEntrada(true);
 
     try {
-      await executarEntrada(produtoEntrada.id, entradaProdutoForm);
+      await executarEntrada(produtoEntrada.id, entradaProdutoForm, true);
       setSucessoEntrada(true);
       toast.success("Entrada registrada com sucesso!");
 
