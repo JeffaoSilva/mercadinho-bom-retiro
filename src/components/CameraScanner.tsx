@@ -3,6 +3,7 @@ import { BrowserMultiFormatReader } from "@zxing/browser";
 import { Button } from "@/components/ui/button";
 import { X, Camera, AlertTriangle } from "lucide-react";
 import { playBeep } from "@/utils/beep";
+import { useModalViewport } from "@/hooks/useModalViewport";
 
 interface CameraScannerProps {
   onDetected: (code: string) => void;
@@ -16,6 +17,7 @@ const CameraScanner = ({
   title = "Aponte para o código de barras",
 }: CameraScannerProps) => {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const viewportRef = useModalViewport<HTMLDivElement>();
   const controlsRef = useRef<{ stop: () => void } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isStarting, setIsStarting] = useState(true);
@@ -132,7 +134,7 @@ const CameraScanner = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[9999] bg-black flex flex-col">
+    <div ref={viewportRef} data-modal-viewport="camera" className="fixed inset-0 z-[9999] bg-black flex flex-col">
       {/* Header */}
       <div className="bg-black/80 p-4 flex items-center justify-between">
         <div className="flex items-center gap-3 text-white">

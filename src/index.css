@@ -106,3 +106,67 @@ All colors MUST be HSL.
     font-family: 'Inter', sans-serif;
   }
 }
+
+@layer components {
+  /* Keep the existing desktop layout until the visual viewport is reduced. */
+  .modal-viewport-body { display: contents; }
+
+  /* Vaul's bottom extension must not scroll over the drawer's controls. */
+  [data-vaul-drawer][data-modal-viewport] { overflow: hidden !important; }
+  [data-vaul-drawer] > .modal-viewport-body {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    max-height: calc(100dvh - 98px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  [data-modal-viewport][data-viewport-adjusted="true"] {
+    max-height: calc(var(--modal-viewport-height) - 24px) !important;
+    overflow: hidden !important;
+  }
+
+  [data-modal-viewport="center"][data-viewport-adjusted="true"] {
+    top: calc(var(--modal-viewport-top) + var(--modal-viewport-height) / 2) !important;
+    animation: none !important;
+  }
+
+  [data-modal-viewport="sheet"][data-viewport-adjusted="true"] {
+    top: calc(var(--modal-viewport-top) + 12px) !important;
+    bottom: auto !important;
+    height: auto !important;
+  }
+
+  [data-modal-viewport="bottom"][data-viewport-adjusted="true"] {
+    bottom: calc(100% - var(--modal-viewport-top) - var(--modal-viewport-height) + 12px) !important;
+    top: auto !important;
+    height: auto !important;
+    margin-top: 0 !important;
+  }
+
+  [data-viewport-adjusted="true"] > .modal-viewport-body {
+    display: grid;
+    gap: inherit;
+    min-height: 0;
+    max-height: var(--modal-body-height);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 12px;
+  }
+
+  [data-viewport-adjusted="true"] > .modal-viewport-body > [data-modal-header] {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: hsl(var(--background));
+  }
+
+  [data-modal-viewport="camera"][data-viewport-adjusted="true"] {
+    top: var(--modal-viewport-top) !important;
+    bottom: auto !important;
+    height: var(--modal-viewport-height) !important;
+    max-height: var(--modal-viewport-height) !important;
+    overflow-y: auto !important;
+  }
+}

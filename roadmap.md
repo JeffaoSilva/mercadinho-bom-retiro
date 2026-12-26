@@ -1,5 +1,11 @@
 # Roadmap
 
+## Janelas e teclado virtual
+- [x] Identificar componentes compartilhados e câmeras com implementação própria.
+- [ ] Adaptar janelas à área visível e manter campo ativo, cabeçalho, X e ações acessíveis.
+- [ ] Validar redução/retorno da área visível, rolagem e regressões em testes isolados.
+- [ ] Validação física em Android/Gboard: depende de dispositivo do usuário.
+
 ## Preços na reposição
 - [x] Corrigir identidade da prateleira, soma do estoque e preço global somente na reposição.
 - [x] Validar exemplo obrigatório, variações de preço, históricos e falhas em 13 casos isolados; regressão da Entrada Inicial aprovada.

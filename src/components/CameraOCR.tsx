@@ -2,6 +2,7 @@ import { useRef, useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { X, Camera, Loader2 } from "lucide-react";
 import Tesseract from "tesseract.js";
+import { useModalViewport } from "@/hooks/useModalViewport";
 
 interface CameraOCRProps {
   onResult: (text: string) => void;
@@ -10,6 +11,7 @@ interface CameraOCRProps {
 
 const CameraOCR = ({ onResult, onClose }: CameraOCRProps) => {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const viewportRef = useModalViewport<HTMLDivElement>();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [isStarting, setIsStarting] = useState(true);
@@ -114,7 +116,7 @@ const CameraOCR = ({ onResult, onClose }: CameraOCRProps) => {
   };
 
   return (
-    <div className="fixed inset-0 z-[9999] bg-black flex flex-col">
+    <div ref={viewportRef} data-modal-viewport="camera" className="fixed inset-0 z-[9999] bg-black flex flex-col">
       {/* Header */}
       <div className="bg-black/80 p-4 flex items-center justify-between">
         <div className="flex items-center gap-3 text-white">
