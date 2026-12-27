@@ -2,8 +2,8 @@
 
 ## Janelas e teclado virtual
 - [x] Identificar componentes compartilhados e câmeras com implementação própria.
-- [ ] Adaptar janelas à área visível e manter campo ativo, cabeçalho, X e ações acessíveis.
-- [ ] Validar redução/retorno da área visível, rolagem e regressões em testes isolados.
+- [x] Adaptar janelas à área visível e manter campo ativo, cabeçalho, X e ações acessíveis.
+- [x] Validar 28 combinações de janelas/telas, redimensionamento, alternativa sem VisualViewport, orientação, câmeras e regressões de Entrada/Reposição e Entrada Inicial com respostas isoladas.
 - [ ] Validação física em Android/Gboard: depende de dispositivo do usuário.
 
 ## Preços na reposição
