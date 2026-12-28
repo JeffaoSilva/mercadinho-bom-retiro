@@ -1,5 +1,11 @@
 # Roadmap
 
+## Seletor de validade
+- [x] Identificar e substituir os três campos nativos de validade por um seletor compartilhado.
+- [ ] Validar máscara, calendário, navegação, confirmação, cancelamento, limpeza e formulários com respostas isoladas.
+- [x] Receber imagem e aplicar cabeçalho, campo opcional, grade com contornos e botões da referência.
+- [ ] Validar em Android físico com teclado: depende do dispositivo do usuário.
+
 ## Janelas e teclado virtual
 - [x] Identificar componentes compartilhados e câmeras com implementação própria.
 - [x] Adaptar janelas à área visível e manter campo ativo, cabeçalho, X e ações acessíveis.

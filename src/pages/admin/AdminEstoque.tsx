@@ -3,6 +3,7 @@ import { correspondeBusca } from "@/utils/buscaTexto";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ValidadeDatePicker } from "@/components/ui/validade-datepicker";
 import { Label } from "@/components/ui/label";
 import {
   Table,
@@ -325,11 +326,10 @@ const AdminEstoque = () => {
             </div>
             <div>
               <Label>Validade (opcional)</Label>
-              <Input
-                type="date"
+              <ValidadeDatePicker
                 value={entradaForm.validade}
-                onChange={(e) =>
-                  setEntradaForm({ ...entradaForm, validade: e.target.value })
+                onChange={(validade) =>
+                  setEntradaForm({ ...entradaForm, validade })
                 }
               />
             </div>

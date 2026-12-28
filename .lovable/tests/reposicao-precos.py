@@ -81,7 +81,10 @@ async def main():
     await field('Quantidade Total *','spinbutton').fill('4')
     for label,value in zip(['Central','Bom Retiro','São Francisco'],allocation):await field(label,'spinbutton').fill(str(value))
     await field('Preço Compra *','textbox').fill('350');await field('Preço Venda *','textbox').fill(str(int(price*100)))
-    await modal.get_by_text('Validade (opcional)',exact=True).locator('..').locator('input').fill('2027-12-31')
+    await modal.get_by_role('button',name='Validade (opcional)',exact=True).click()
+    picker=page.get_by_role('dialog',name='Selecionar validade',exact=True)
+    await picker.get_by_label('Data de validade',exact=True).fill('31122027')
+    await picker.get_by_role('button',name='Confirmar',exact=True).click()
     await modal.get_by_role('button',name='Registrar Entrada',exact=True).click()
     if name.startswith('erro-'):
      await expect(page.get_by_text('Erro ao registrar entrada',exact=True)).to_be_visible();await expect(modal).to_be_visible()

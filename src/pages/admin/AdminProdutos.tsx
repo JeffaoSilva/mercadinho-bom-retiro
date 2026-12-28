@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ValidadeDatePicker } from "@/components/ui/validade-datepicker";
 import { ClearableInput } from "@/components/ui/clearable-input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -1011,10 +1012,9 @@ const AdminProdutos = () => {
                 </div>
                 <div>
                   <Label>Validade (opcional)</Label>
-                  <Input
-                    type="date"
+                  <ValidadeDatePicker
                     value={entradaForm.validade}
-                    onChange={(e) => setEntradaForm({ ...entradaForm, validade: e.target.value })}
+                    onChange={(validade) => setEntradaForm({ ...entradaForm, validade })}
                   />
                 </div>
                 <div className="space-y-2">
@@ -1134,10 +1134,9 @@ const AdminProdutos = () => {
 
               <div>
                 <Label>Validade (opcional)</Label>
-                <Input
-                  type="date"
+                <ValidadeDatePicker
                   value={entradaProdutoForm.validade}
-                  onChange={(e) => setEntradaProdutoForm({ ...entradaProdutoForm, validade: e.target.value })}
+                  onChange={(validade) => setEntradaProdutoForm({ ...entradaProdutoForm, validade })}
                 />
               </div>
 

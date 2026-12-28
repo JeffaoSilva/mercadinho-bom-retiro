@@ -14,8 +14,13 @@ async def check_keyboard(page,modal):
   for i in range(await controls.count()):
    field=controls.nth(i);await field.focus()
    await page.wait_for_function("""()=>{const el=document.activeElement,p=el.closest('.modal-viewport-body');const b=el.getBoundingClientRect(),c=p.getBoundingClientRect(),h=p.querySelector('[data-modal-header]');return b.top>=c.top+(h?.offsetHeight??0)-1&&b.bottom<=c.bottom+1}""")
- date=modal.get_by_text('Validade (opcional)',exact=True).locator('..').locator('input')
- await date.focus();await date.fill('2027-01-10')
+ await modal.get_by_role('button',name='Validade (opcional)',exact=True).click()
+ picker=page.get_by_role('dialog',name='Selecionar validade',exact=True)
+ date=picker.get_by_label('Data de validade',exact=True)
+ await date.fill('10012027');await date.focus()
+ await expect(picker).to_have_attribute('data-viewport-adjusted','true')
+ await picker.get_by_role('button',name='Confirmar',exact=True).click()
+ await expect(modal.get_by_role('button',name='Validade (opcional)',exact=True)).to_have_text('10/01/2027')
  await modal.screenshot(path=str(OUT/'form-teclado.png'))
  print('PASS formulário real: todos os campos e data acessíveis com área visível reduzida')
 
