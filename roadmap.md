@@ -2,7 +2,7 @@
 
 ## Seletor de validade
 - [x] Identificar e substituir os três campos nativos de validade por um seletor compartilhado.
-- [ ] Validar máscara, calendário, navegação, confirmação, cancelamento, limpeza e formulários com respostas isoladas.
+- [x] Validar máscara, calendário, navegação, confirmação, cancelamento e limpeza em três tamanhos; seis cenários de formulários, datas históricas e regressões de reposição/teclado com respostas isoladas.
 - [x] Receber imagem e aplicar cabeçalho, campo opcional, grade com contornos e botões da referência.
 - [ ] Validar em Android físico com teclado: depende do dispositivo do usuário.
 
