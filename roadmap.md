@@ -30,3 +30,12 @@
 
 - [x] Kiosk PIX: iniciar-checkout-pix + status-checkout-pix + tela PixPagamento (testes 1-12 OK)
 - [ ] Teste real de pagamento PIX Sandbox (pagar QR e confirmar webhook -> venda)
+
+## Histórico e relatórios de conferências
+- [x] Preparar página própria, botão no cabeçalho, filtros e relatórios individuais/por período sem inferir dados ausentes; validar com respostas isoladas.
+- [ ] Ativar consulta das 14 conferências reais: aguarda autorização administrativa e estruturas de histórico.
+- [ ] Captura inicial e eventos imutáveis, ações explicitamente vinculadas e contagem com referência atualizada: aguarda decisão de autorização para integrar as novas operações.
+- [ ] Autorização administrativa e proteção das finalizadas: aguarda e-mails autorizados e aprovação da restrição.
+- [x] Validar 11 regras de relatório, 7 cenários de navegação/acesso/paginação e regressões de janelas e 13 reposições, com respostas isoladas.
+- [ ] Testar operações e autorização no Supabase após aprovação e integração, sem alterar estoque real.
+- [ ] Validação em Android físico: depende do dispositivo do usuário.

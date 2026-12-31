@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo } from "react";
 import { correspondeNomeOuCodigo } from "@/utils/buscaTexto";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { ClearableInput } from "@/components/ui/clearable-input";
 import { Input } from "@/components/ui/input";
@@ -30,7 +30,7 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
-import { Loader2, Store, Warehouse, Package, Search, Camera, ArrowUpDown, ArrowRightLeft, Trash2, Eye, AlertTriangle, Pencil } from "lucide-react";
+import { Loader2, Store, Warehouse, Package, Search, Camera, ArrowUpDown, ArrowRightLeft, Trash2, Eye, AlertTriangle, Pencil, History } from "lucide-react";
 import BackButton from "@/components/BackButton";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -562,9 +562,14 @@ const AdminPrateleirasEstoque = () => {
     <div className="min-h-screen bg-background p-6">
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Header */}
-        <div className="flex items-center gap-4">
-          <BackButton to="/admin" />
-          <h1 className="text-3xl font-bold">Prateleiras / Estoque</h1>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <BackButton to="/admin" />
+            <h1 className="text-3xl font-bold">Prateleiras / Estoque</h1>
+          </div>
+          <Button asChild variant="outline" size="sm" className="self-end shrink-0 gap-2">
+            <Link to="/admin/conferencias"><History className="h-4 w-4" />Histórico de conferências</Link>
+          </Button>
         </div>
 
         {/* Filtro */}
