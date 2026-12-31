@@ -41,9 +41,10 @@ export interface EventoConferencia {
 export const nomeMercadinho = (id: number) => id === 1 ? "Bom Retiro" : id === 2 ? "São Francisco" : `Mercadinho ${id}`;
 export const naoRegistrado = (value: unknown): string => value == null || value === "" ? "Não registrado" : String(value);
 export const nomeItemConferencia = (item: ItemHistoricoConferencia) => item.nome_historico || item.produtos?.nome || `Produto #${item.produto_id}`;
-export const acoesEstoque = new Set(["entrada", "retirada", "edicao"]);
+export const acoesEstoque = new Set(["entrada", "retirada", "edicao", "inclusao", "remocao"]);
 export const nomesAcoes: Record<string, string> = {
   inicio: "Conferência iniciada", finalizacao: "Conferência finalizada",
+  inclusao: "Produto incluído na conferência", remocao: "Produto removido da conferência",
   marcacao: "Marcado como conferido", desmarcacao: "Desmarcado",
   contagem: "Quantidade real / anotação registrada", entrada: "Entrada concluída",
   retirada: "Retirada concluída", edicao: "Edição concluída",
@@ -67,6 +68,8 @@ export function resumoConferencia(conf: ConferenciaHistorica, itens: ItemHistori
     entradas: eventos.filter(e => e.acao === "entrada"),
     retiradas: eventos.filter(e => e.acao === "retirada"),
     editados: new Set(eventos.filter(e => e.acao === "edicao" && e.produto_id !== null).map(e => e.produto_id)).size,
+    adicionados: new Set(eventos.filter(e => e.acao === "inclusao" && e.produto_id !== null).map(e => e.produto_id)).size,
+    removidos: new Set(eventos.filter(e => e.acao === "remocao" && e.produto_id !== null).map(e => e.produto_id)).size,
   };
 }
 

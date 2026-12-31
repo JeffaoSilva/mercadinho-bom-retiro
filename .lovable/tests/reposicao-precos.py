@@ -20,6 +20,7 @@ async def main():
   session={'access_token':enc({'alg':'none'})+'.'+enc({'exp':int(time.time())+3600,'sub':user['id'],'role':'authenticated'})+'.isolated','refresh_token':'isolated','token_type':'bearer','expires_at':int(time.time())+3600,'expires_in':3600,'user':user}
   cases=[('aumento',8,[1,2,1],[3,5]),('reducao',3,[1,2,1],[3,5]),('compra',4,[1,2,1],[3,5]),('rateio-zero',8,[2,2,0],[3,5]),('prateleira-zero',8,[1,2,1],[0,0]),('nova-prateleira',8,[1,2,1],[None,None])]
   cases += [(failure,8,[1,2,1],[3,5]) for failure in ['erro-historico','erro-central-leitura','erro-central-gravacao','erro-preco-global','erro-prateleira-leitura','erro-prateleira-gravacao','erro-lote']]
+  cases += [('evento',8,[1,2,1],[3,5])]
   for name,price,allocation,initial in cases:
    product={'id':1,'nome':'Produto de teste','codigo_barras':'TEST-001','preco_compra':2,'preco_venda':4,'quantidade_atual':2,'ativo':True,'alerta_estoque_baixo_ativo':False,'alerta_estoque_baixo_min':2}
    shelves=[{'id':m,'mercadinho_id':m,'produto_id':1,'quantidade_prateleira':qty,'preco_venda_prateleira':4,'ativo':True} for m,qty in enumerate(initial,1) if qty is not None]
@@ -32,6 +33,8 @@ async def main():
     if method=='OPTIONS':await route.fulfill(status=200);return
     body=req.post_data_json if method in ['POST','PATCH'] else None
     calls.append((table,method,q,body))
+    if table=='conferencia_registrar_evento':
+     await route.fulfill(status=200,json=123);return
     kind=None
     if table=='entradas_estoque' and method=='POST':kind='erro-historico'
     if table=='produtos' and method=='GET' and q.get('select')==['quantidade_atual']:kind='erro-central-leitura'
@@ -66,16 +69,17 @@ async def main():
     elif table=='entradas_estoque' and method=='POST':history.append(body)
     elif table=='lotes_produtos' and method=='POST':lots.append(body)
     else:await route.fulfill(status=200,json=[]);return
-    await route.fulfill(status=201 if method=='POST' else 200,json=[])
+    await route.fulfill(status=201 if method=='POST' else 200,json={'id':90} if table=='entradas_estoque' and method=='POST' and name=='evento' else [])
    await ctx.route('**/auth/v1/**',mock);await ctx.route('**/rest/v1/**',mock)
    page=await ctx.new_page();page.on('pageerror',lambda e:print('PAGEERROR:',e))
    try:
     await page.goto(BASE,wait_until='domcontentloaded')
     key='sb-'+urlparse(cfg['VITE_SUPABASE_URL']).hostname.split('.')[0]+'-auth-token'
     await page.evaluate('(s)=>localStorage.setItem(s.key,JSON.stringify(s.value))',{'key':key,'value':session})
-    await page.goto(BASE+'/admin/produtos',wait_until='domcontentloaded')
-    await expect(page.get_by_role('heading',name='Produtos',exact=True)).to_be_visible()
-    scan=page.get_by_role('textbox',name='Escaneie ou digite o código...',exact=True);await scan.fill('TEST-001');await scan.press('Enter')
+    await page.goto(BASE+('/admin/produtos?entrada=1&conferencia=77' if name=='evento' else '/admin/produtos'),wait_until='domcontentloaded')
+    if name!='evento':await expect(page.get_by_role('heading',name='Produtos',exact=True)).to_be_visible()
+    if name!='evento':
+     scan=page.get_by_role('textbox',name='Escaneie ou digite o código...',exact=True);await scan.fill('TEST-001');await scan.press('Enter')
     modal=page.get_by_role('dialog',name='Entrada / Reposição',exact=True);await expect(modal).to_be_visible()
     def field(label,role):return modal.get_by_text(label,exact=True).locator('..').get_by_role(role)
     await field('Quantidade Total *','spinbutton').fill('4')
@@ -104,6 +108,9 @@ async def main():
      assert history[:-1]==old_history and lots[:-1]==old_lots
      assert history[-1]['preco_compra_entrada']==3.5 and history[-1]['preco_venda_sugerido']==price
      assert lots[-1]['preco_compra_lote']==3.5
+     if name=='evento':
+      event=next(body for table,method,q,body in calls if table=='conferencia_registrar_evento')
+      assert event['p_conferencia_id']==77 and event['p_operacao_id']==90 and event['p_acao']=='entrada'
      if name=='aumento':
       assert [product['quantidade_atual']]+[s['quantidade_prateleira'] for s in shelves]==[3,5,6]
       await modal.screenshot(path=str(OUT/'exemplo-obrigatorio.png'))

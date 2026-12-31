@@ -18,6 +18,31 @@ async function todasPaginas<T>(consulta: (inicio: number, fim: number) => any): 
   }
 }
 
+export interface EventoOperacaoConferencia {
+  conferenciaId: number;
+  produtoId: number | null;
+  acao: "entrada" | "retirada" | "edicao";
+  antes?: Record<string, unknown> | null;
+  depois?: Record<string, unknown> | null;
+  operacaoTipo?: "entrada" | "retirada";
+  operacaoId?: number;
+  chaveIdempotencia?: string;
+}
+
+export async function registrarEventoConferencia(args: EventoOperacaoConferencia) {
+  const payload: Record<string, unknown> = {
+    p_conferencia_id: args.conferenciaId,
+    p_produto_id: args.produtoId,
+    p_acao: args.acao,
+    p_antes: args.antes ?? null,
+    p_depois: args.depois ?? null,
+  };
+  if (args.operacaoTipo) payload.p_operacao_tipo = args.operacaoTipo;
+  if (args.operacaoId != null) payload.p_operacao_id = args.operacaoId;
+  if (args.chaveIdempotencia) payload.p_chave_idempotencia = args.chaveIdempotencia;
+  return rpcConferencia<number>("conferencia_registrar_evento", payload);
+}
+
 export async function carregarHistoricoConferencias(inicio: string, fim: string, mercadinho: string) {
   const periodo = limitesPeriodo(inicio, fim);
   const conferencias = await todasPaginas<ConferenciaHistorica>((start, end) => {

@@ -38,6 +38,7 @@ import CameraScanner from "@/components/CameraScanner";
 import { playBeep } from "@/utils/beep";
 import { toast } from "sonner";
 import ConferenciaEstoque, { ProdutoConferencia } from "@/components/admin/ConferenciaEstoque";
+import { registrarEventoConferencia } from "@/services/conferencias";
 
 interface PrateleiraItem {
   id: number;
@@ -99,6 +100,7 @@ interface RemoveInfo {
   preco_compra: number | null;
   preco_venda: number;
   prateleira_id?: number;
+  conferencia_id?: number;
 }
 
 const ORIGENS_LABEL: Record<OrigemType, string> = {
@@ -470,7 +472,7 @@ const AdminPrateleirasEstoque = () => {
       }
 
       // 2) Registrar retirada
-      const { error: errInsert } = await supabase.from("retiradas").insert({
+      const { data: retirada, error: errInsert } = await supabase.from("retiradas").insert({
         produto_id,
         quantidade: qtd,
         origem,
@@ -478,10 +480,28 @@ const AdminPrateleirasEstoque = () => {
         descricao: removeDescricao.trim(),
         preco_compra_snapshot: preco_compra,
         preco_venda_snapshot: preco_venda,
-      });
-      if (errInsert) throw errInsert;
+      }).select("id").single();
+      if (errInsert || !retirada) throw errInsert || new Error("Retirada não registrada");
+
+      let vinculoFalhou = false;
+      if (removeInfo.conferencia_id) {
+        try {
+          await registrarEventoConferencia({
+            conferenciaId: removeInfo.conferencia_id,
+            produtoId: produto_id,
+            acao: "retirada",
+            antes: { quantidade: removeInfo.disponivel, origem },
+            depois: { quantidade: removeInfo.disponivel - qtd, retirada_id: retirada.id, origem },
+            operacaoTipo: "retirada",
+            operacaoId: retirada.id,
+          });
+        } catch {
+          vinculoFalhou = true;
+        }
+      }
 
       toast.success(`${qtd}x retirado(s) do estoque`);
+      if (vinculoFalhou) toast.warning("A retirada foi concluída, mas não foi possível vinculá-la à conferência.");
       setRemoveInfo(null);
       loadData();
     } catch (err: any) {
@@ -683,12 +703,12 @@ const AdminPrateleirasEstoque = () => {
             produtos={produtosConferenciaBR}
             filtro={filtroBarras}
             filtrar={filtrarConferencia}
-            onAdicionar={(produtoId) =>
+            onAdicionar={(produtoId, conferenciaId) =>
               navigate(
-                `/admin/produtos?entrada=${produtoId}&voltar=/admin/prateleiras-estoque`
+                `/admin/produtos?entrada=${produtoId}&conferencia=${conferenciaId}&voltar=/admin/prateleiras-estoque`
               )
             }
-            onRemover={(produtoId) => {
+            onRemover={(produtoId, conferenciaId) => {
               const item = prateleiraBR.find((i) => i.produto_id === produtoId);
               if (!item || !item.produtos) {
                 toast.error("Produto não encontrado na prateleira");
@@ -702,9 +722,10 @@ const AdminPrateleirasEstoque = () => {
                 preco_compra: item.produtos.preco_compra,
                 preco_venda: item.preco_venda_prateleira,
                 prateleira_id: item.id,
+                conferencia_id: conferenciaId,
               });
             }}
-            actionSlot={(produtoId) => (
+            actionSlot={(produtoId, conferenciaId) => (
               <Button
                 variant="ghost"
                 size="sm"
@@ -712,7 +733,7 @@ const AdminPrateleirasEstoque = () => {
                 title="Editar produto"
                 onClick={() =>
                   navigate(
-                    `/admin/produtos?editar=${produtoId}&voltar=/admin/prateleiras-estoque`
+                    `/admin/produtos?editar=${produtoId}&conferencia=${conferenciaId}&voltar=/admin/prateleiras-estoque`
                   )
                 }
               >
@@ -765,12 +786,12 @@ const AdminPrateleirasEstoque = () => {
             produtos={produtosConferenciaSF}
             filtro={filtroBarras}
             filtrar={filtrarConferencia}
-            onAdicionar={(produtoId) =>
+            onAdicionar={(produtoId, conferenciaId) =>
               navigate(
-                `/admin/produtos?entrada=${produtoId}&voltar=/admin/prateleiras-estoque`
+                `/admin/produtos?entrada=${produtoId}&conferencia=${conferenciaId}&voltar=/admin/prateleiras-estoque`
               )
             }
-            onRemover={(produtoId) => {
+            onRemover={(produtoId, conferenciaId) => {
               const item = prateleiraSF.find((i) => i.produto_id === produtoId);
               if (!item || !item.produtos) {
                 toast.error("Produto não encontrado na prateleira");
@@ -784,9 +805,10 @@ const AdminPrateleirasEstoque = () => {
                 preco_compra: item.produtos.preco_compra,
                 preco_venda: item.preco_venda_prateleira,
                 prateleira_id: item.id,
+                conferencia_id: conferenciaId,
               });
             }}
-            actionSlot={(produtoId) => (
+            actionSlot={(produtoId, conferenciaId) => (
               <Button
                 variant="ghost"
                 size="sm"
@@ -794,7 +816,7 @@ const AdminPrateleirasEstoque = () => {
                 title="Editar produto"
                 onClick={() =>
                   navigate(
-                    `/admin/produtos?editar=${produtoId}&voltar=/admin/prateleiras-estoque`
+                    `/admin/produtos?editar=${produtoId}&conferencia=${conferenciaId}&voltar=/admin/prateleiras-estoque`
                   )
                 }
               >

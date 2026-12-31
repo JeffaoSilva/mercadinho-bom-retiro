@@ -202,6 +202,7 @@ export type Database = {
           id: number
           iniciado_em: string
           mercadinho_id: number
+          snapshot_completo: boolean
           status: string
           ultima_atualizacao_em: string
         }
@@ -211,6 +212,7 @@ export type Database = {
           id?: number
           iniciado_em?: string
           mercadinho_id: number
+          snapshot_completo?: boolean
           status?: string
           ultima_atualizacao_em?: string
         }
@@ -219,6 +221,7 @@ export type Database = {
           id?: number
           iniciado_em?: string
           mercadinho_id?: number
+          snapshot_completo?: boolean
           status?: string
           ultima_atualizacao_em?: string
         }
@@ -232,40 +235,113 @@ export type Database = {
           },
         ]
       }
+      conferencias_estoque_eventos: {
+        Row: {
+          acao: string
+          antes: Json | null
+          chave_idempotencia: string | null
+          conferencia_id: number
+          depois: Json | null
+          id: number
+          operacao_id: number | null
+          operacao_tipo: string | null
+          produto_id: number | null
+          registrado_em: string
+          responsavel_id: string | null
+          responsavel_nome: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          acao: string
+          antes?: Json | null
+          chave_idempotencia?: string | null
+          conferencia_id: number
+          depois?: Json | null
+          id?: number
+          operacao_id?: number | null
+          operacao_tipo?: string | null
+          produto_id?: number | null
+          registrado_em?: string
+          responsavel_id?: string | null
+          responsavel_nome?: string | null
+        }
+        Update: {
+          acao?: string
+          antes?: Json | null
+          chave_idempotencia?: string | null
+          conferencia_id?: number
+          depois?: Json | null
+          id?: number
+          operacao_id?: number | null
+          operacao_tipo?: string | null
+          produto_id?: number | null
+          registrado_em?: string
+          responsavel_id?: string | null
+          responsavel_nome?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "conferencias_estoque_eventos_conferencia_id_fkey"
+            columns: ["conferencia_id"]
+            isOneToOne: false
+            referencedRelation: "conferencias_estoque"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conferencias_estoque_eventos_produto_id_fkey"
+            columns: ["produto_id"]
+            isOneToOne: false
+            referencedRelation: "produtos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       conferencias_estoque_itens: {
         Row: {
+          codigo_historico: string | null
           conferencia_id: number
           conferido: boolean
           conferido_em: string
           diferenca: number | null
           id: number
+          nome_historico: string | null
           observacao: string | null
+          previsto: boolean | null
           produto_id: number
+          quantidade_inicial: number | null
           quantidade_real: number | null
           quantidade_sistema: number | null
           registrado_em: string | null
         }
         ComputedFields: never
         Insert: {
+          codigo_historico?: string | null
           conferencia_id: number
           conferido?: boolean
           conferido_em?: string
           diferenca?: number | null
           id?: number
+          nome_historico?: string | null
           observacao?: string | null
+          previsto?: boolean | null
           produto_id: number
+          quantidade_inicial?: number | null
           quantidade_real?: number | null
           quantidade_sistema?: number | null
           registrado_em?: string | null
         }
         Update: {
+          codigo_historico?: string | null
           conferencia_id?: number
           conferido?: boolean
           conferido_em?: string
           diferenca?: number | null
           id?: number
+          nome_historico?: string | null
           observacao?: string | null
+          previsto?: boolean | null
           produto_id?: number
+          quantidade_inicial?: number | null
           quantidade_real?: number | null
           quantidade_sistema?: number | null
           registrado_em?: string | null
@@ -1221,6 +1297,28 @@ export type Database = {
           },
         ]
       }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       clientes_kiosk: {
@@ -1307,10 +1405,73 @@ export type Database = {
         Args: { p_cliente_id: number; p_mes: string }
         Returns: Json
       }
+      conferencia_contagem: {
+        Args: {
+          p_conferencia_id: number
+          p_observacao?: string
+          p_produto_id: number
+          p_quantidade_real: number
+        }
+        Returns: Json
+      }
+      conferencia_e_admin: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      conferencia_excluir: {
+        Args: { p_conferencia_id: number }
+        Returns: boolean
+      }
+      conferencia_finalizar: {
+        Args: { p_conferencia_id: number }
+        Returns: Json
+      }
+      conferencia_iniciar: { Args: { p_mercadinho_id: number }; Returns: Json }
+      conferencia_inserir_evento: {
+        Args: {
+          p_acao: string
+          p_antes: Json
+          p_chave_idempotencia?: string
+          p_conferencia_id: number
+          p_depois: Json
+          p_operacao_id?: number
+          p_operacao_tipo?: string
+          p_produto_id: number
+        }
+        Returns: number
+      }
+      conferencia_marcar: {
+        Args: {
+          p_conferencia_id: number
+          p_conferido: boolean
+          p_produto_id: number
+        }
+        Returns: Json
+      }
+      conferencia_registrar_evento: {
+        Args: {
+          p_acao: string
+          p_antes?: Json
+          p_chave_idempotencia?: string
+          p_conferencia_id: number
+          p_depois?: Json
+          p_operacao_id?: number
+          p_operacao_tipo?: string
+          p_produto_id: number
+        }
+        Returns: number
+      }
       criar_compra_kiosk: { Args: { payload: Json }; Returns: Json }
       criar_reserva_checkout_pix: { Args: { payload: Json }; Returns: Json }
       finalizar_venda_pix_pagbank: { Args: { payload: Json }; Returns: Json }
       get_corte_atual: { Args: Record<PropertyKey, never>; Returns: string }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
       pin_create: {
         Args: { p_cliente_id: number; p_pin: string }
         Returns: undefined
@@ -1337,7 +1498,7 @@ export type Database = {
       }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1464,6 +1625,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin"],
+    },
   },
 } as const

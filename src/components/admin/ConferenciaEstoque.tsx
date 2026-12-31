@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useAdminAuth } from "@/hooks/useAdminAuth";
+import { rpcConferencia } from "@/services/conferencias";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -54,6 +57,7 @@ interface Conferencia {
 
 interface ItemConf {
   id: number;
+  produto_id?: number;
   conferido: boolean;
   quantidade_sistema: number | null;
   quantidade_real: number | null;
@@ -68,9 +72,9 @@ interface Props {
   produtos: ProdutoConferencia[];
   filtro: string;
   filtrar: (p: ProdutoConferencia) => boolean;
-  actionSlot?: (produtoId: number) => React.ReactNode;
-  onAdicionar?: (produtoId: number) => void;
-  onRemover?: (produtoId: number) => void;
+  actionSlot?: (produtoId: number, conferenciaId: number) => React.ReactNode;
+  onAdicionar?: (produtoId: number, conferenciaId: number) => void;
+  onRemover?: (produtoId: number, conferenciaId: number) => void;
 }
 
 const isConferido = (itens: Map<number, ItemConf>, produtoId: number) => {
@@ -91,6 +95,13 @@ const ConferenciaEstoque = ({
   onAdicionar,
   onRemover,
 }: Props) => {
+  const { user, loading: authLoading } = useAdminAuth();
+  const acesso = useQuery({
+    queryKey: ["conferencia-admin", user?.id],
+    queryFn: () => rpcConferencia<boolean>("conferencia_e_admin"),
+    enabled: !!user,
+    retry: false,
+  });
   const [conf, setConf] = useState<Conferencia | null>(null);
   const [itens, setItens] = useState<Map<number, ItemConf>>(new Map());
   const [loading, setLoading] = useState(true);
@@ -106,141 +117,91 @@ const ConferenciaEstoque = ({
   const [salvandoQtdReal, setSalvandoQtdReal] = useState(false);
 
   useEffect(() => {
+    if (authLoading || acesso.isPending) return;
+    if (!user || acesso.data !== true) {
+      setConf(null);
+      setItens(new Map());
+      setLoading(false);
+      return;
+    }
     void carregarConf();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mercadinhoId]);
+  }, [mercadinhoId, authLoading, acesso.isPending, acesso.data, user?.id]);
 
   const carregarConf = async () => {
     setLoading(true);
-    const { data } = await (supabase as any)
-      .from("conferencias_estoque")
-      .select("*")
-      .eq("mercadinho_id", mercadinhoId)
-      .eq("status", "em_andamento")
-      .maybeSingle();
+    try {
+      const { data, error } = await (supabase as any)
+        .from("conferencias_estoque")
+        .select("*")
+        .eq("mercadinho_id", mercadinhoId)
+        .eq("status", "em_andamento")
+        .maybeSingle();
+      if (error) throw error;
 
-    if (data) {
-      setConf(data as Conferencia);
-      const { data: rows } = await (supabase as any)
-        .from("conferencias_estoque_itens")
-        .select("id, produto_id, conferido, quantidade_sistema, quantidade_real, diferenca, observacao, registrado_em")
-        .eq("conferencia_id", data.id);
-      const m = new Map<number, ItemConf>();
-      for (const r of (rows ?? []) as any[]) {
-        m.set(r.produto_id, {
-          id: r.id,
-          conferido: r.conferido !== false,
-          quantidade_sistema: r.quantidade_sistema,
-          quantidade_real: r.quantidade_real,
-          diferenca: r.diferenca,
-          observacao: r.observacao,
-          registrado_em: r.registrado_em,
-        });
+      if (data) {
+        setConf(data as Conferencia);
+        const { data: rows, error: itensError } = await (supabase as any)
+          .from("conferencias_estoque_itens")
+          .select("id, produto_id, conferido, quantidade_sistema, quantidade_real, diferenca, observacao, registrado_em")
+          .eq("conferencia_id", data.id);
+        if (itensError) throw itensError;
+        const m = new Map<number, ItemConf>();
+        for (const r of (rows ?? []) as any[]) {
+          m.set(r.produto_id, {
+            id: r.id,
+            produto_id: r.produto_id,
+            conferido: r.conferido !== false,
+            quantidade_sistema: r.quantidade_sistema,
+            quantidade_real: r.quantidade_real,
+            diferenca: r.diferenca,
+            observacao: r.observacao,
+            registrado_em: r.registrado_em,
+          });
+        }
+        setItens(m);
+      } else {
+        setConf(null);
+        setItens(new Map());
       }
-      setItens(m);
-    } else {
+    } catch {
       setConf(null);
       setItens(new Map());
+      toast.error("Erro ao carregar a conferência. Tente novamente.");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   const iniciarConferencia = async () => {
     setCriando(true);
-    const { data, error } = await (supabase as any)
-      .from("conferencias_estoque")
-      .insert({ mercadinho_id: mercadinhoId })
-      .select()
-      .single();
-    setCriando(false);
-    if (error) {
+    try {
+      const data = await rpcConferencia<Conferencia>("conferencia_iniciar", { p_mercadinho_id: mercadinhoId });
+      setConf(data);
+      setItens(new Map());
+      toast.success("Conferência iniciada");
+    } catch {
       toast.error("Erro ao iniciar conferência");
-      return;
+    } finally {
+      setCriando(false);
     }
-    setConf(data as Conferencia);
-    setItens(new Map());
-    toast.success("Conferência iniciada");
-  };
-
-  const atualizarTimestamp = async (id: number) => {
-    const agora = new Date().toISOString();
-    await (supabase as any)
-      .from("conferencias_estoque")
-      .update({ ultima_atualizacao_em: agora })
-      .eq("id", id);
-    setConf((prev) => (prev ? { ...prev, ultima_atualizacao_em: agora } : prev));
   };
 
   const toggleItem = async (produtoId: number, checked: boolean) => {
     if (!conf) return;
-    const existing = itens.get(produtoId);
-
-    if (checked) {
-      if (existing) {
-        // Marcar row existente (com ou sem divergência) como conferido
-        const { error } = await (supabase as any)
-          .from("conferencias_estoque_itens")
-          .update({ conferido: true })
-          .eq("id", existing.id);
-        if (error) {
-          toast.error("Erro ao salvar");
-          return;
-        }
-        const novo = new Map(itens);
-        novo.set(produtoId, { ...existing, conferido: true });
-        setItens(novo);
-      } else {
-        const { data, error } = await (supabase as any)
-          .from("conferencias_estoque_itens")
-          .insert({ conferencia_id: conf.id, produto_id: produtoId, conferido: true })
-          .select("id")
-          .single();
-        if (error) {
-          toast.error("Erro ao salvar");
-          return;
-        }
-        const novo = new Map(itens);
-        novo.set(produtoId, {
-          id: data.id,
-          conferido: true,
-          quantidade_sistema: null,
-          quantidade_real: null,
-          diferenca: null,
-          observacao: null,
-          registrado_em: null,
-        });
-        setItens(novo);
-      }
-    } else {
-      if (!existing) return;
-      if (existing.quantidade_real !== null) {
-        // Manter divergência, apenas desmarcar
-        const { error } = await (supabase as any)
-          .from("conferencias_estoque_itens")
-          .update({ conferido: false })
-          .eq("id", existing.id);
-        if (error) {
-          toast.error("Erro ao remover");
-          return;
-        }
-        const novo = new Map(itens);
-        novo.set(produtoId, { ...existing, conferido: false });
-        setItens(novo);
-      } else {
-        const { error } = await (supabase as any)
-          .from("conferencias_estoque_itens")
-          .delete()
-          .eq("id", existing.id);
-        if (error) {
-          toast.error("Erro ao remover");
-          return;
-        }
-        const novo = new Map(itens);
-        novo.delete(produtoId);
-        setItens(novo);
-      }
+    try {
+      const data = await rpcConferencia<ItemConf | null>("conferencia_marcar", {
+        p_conferencia_id: conf.id,
+        p_produto_id: produtoId,
+        p_conferido: checked,
+      });
+      const novo = new Map(itens);
+      if (data) novo.set(produtoId, data);
+      else novo.delete(produtoId);
+      setItens(novo);
+    } catch {
+      toast.error(checked ? "Erro ao salvar" : "Erro ao remover");
     }
-    void atualizarTimestamp(conf.id);
   };
 
   const abrirQtdReal = (p: ProdutoConferencia) => {
@@ -260,70 +221,22 @@ const ConferenciaEstoque = ({
       return;
     }
     setSalvandoQtdReal(true);
-    const sistema = qtdRealProduto.quantidade;
-    const diferenca = valorNum - sistema;
-    const agora = new Date().toISOString();
-    const obs = qtdRealObs.trim() || null;
-    const existing = itens.get(qtdRealProduto.produto_id);
-
     try {
-      if (existing) {
-        const { error } = await (supabase as any)
-          .from("conferencias_estoque_itens")
-          .update({
-            quantidade_sistema: sistema,
-            quantidade_real: valorNum,
-            diferenca,
-            observacao: obs,
-            registrado_em: agora,
-          })
-          .eq("id", existing.id);
-        if (error) throw error;
-        const novo = new Map(itens);
-        novo.set(qtdRealProduto.produto_id, {
-          ...existing,
-          quantidade_sistema: sistema,
-          quantidade_real: valorNum,
-          diferenca,
-          observacao: obs,
-          registrado_em: agora,
-        });
-        setItens(novo);
-      } else {
-        const { data, error } = await (supabase as any)
-          .from("conferencias_estoque_itens")
-          .insert({
-            conferencia_id: conf.id,
-            produto_id: qtdRealProduto.produto_id,
-            conferido: false,
-            quantidade_sistema: sistema,
-            quantidade_real: valorNum,
-            diferenca,
-            observacao: obs,
-            registrado_em: agora,
-          })
-          .select("id")
-          .single();
-        if (error) throw error;
-        const novo = new Map(itens);
-        novo.set(qtdRealProduto.produto_id, {
-          id: data.id,
-          conferido: false,
-          quantidade_sistema: sistema,
-          quantidade_real: valorNum,
-          diferenca,
-          observacao: obs,
-          registrado_em: agora,
-        });
-        setItens(novo);
-      }
-      void atualizarTimestamp(conf.id);
+      const data = await rpcConferencia<ItemConf>("conferencia_contagem", {
+        p_conferencia_id: conf.id,
+        p_produto_id: qtdRealProduto.produto_id,
+        p_quantidade_real: valorNum,
+        p_observacao: qtdRealObs.trim() || null,
+      });
+      const novo = new Map(itens);
+      novo.set(qtdRealProduto.produto_id, data);
+      setItens(novo);
       toast.success("Quantidade real registrada");
       setQtdRealProduto(null);
       setQtdRealValor("");
       setQtdRealObs("");
-    } catch (e) {
-      toast.error("Erro ao salvar quantidade real");
+    } catch {
+      toast.error("Erro ao salvar quantidade real. A janela foi mantida.");
     } finally {
       setSalvandoQtdReal(false);
     }
@@ -331,51 +244,41 @@ const ConferenciaEstoque = ({
 
   const finalizarConferencia = async () => {
     if (!conf) return;
-    const agora = new Date().toISOString();
-    const { error } = await (supabase as any)
-      .from("conferencias_estoque")
-      .update({ status: "finalizada", finalizado_em: agora, ultima_atualizacao_em: agora })
-      .eq("id", conf.id);
-    if (error) {
+    try {
+      await rpcConferencia("conferencia_finalizar", { p_conferencia_id: conf.id });
+      toast.success("Conferência finalizada");
+      setConfirmFinalizar(false);
+      setConf(null);
+      setItens(new Map());
+    } catch {
       toast.error("Erro ao finalizar");
-      return;
     }
-    toast.success("Conferência finalizada");
-    setConfirmFinalizar(false);
-    setConf(null);
-    setItens(new Map());
   };
 
   const limparConferencia = async () => {
     if (!conf) return;
-    const { error } = await (supabase as any)
-      .from("conferencias_estoque")
-      .delete()
-      .eq("id", conf.id);
-    if (error) {
+    try {
+      await rpcConferencia("conferencia_excluir", { p_conferencia_id: conf.id });
+      setConfirmLimpar(false);
+      setConf(null);
+      setItens(new Map());
+      await iniciarConferencia();
+    } catch {
       toast.error("Erro ao limpar");
-      return;
     }
-    setConfirmLimpar(false);
-    setConf(null);
-    setItens(new Map());
-    await iniciarConferencia();
   };
 
   const cancelarConferencia = async () => {
     if (!conf) return;
-    const { error } = await (supabase as any)
-      .from("conferencias_estoque")
-      .delete()
-      .eq("id", conf.id);
-    if (error) {
+    try {
+      await rpcConferencia("conferencia_excluir", { p_conferencia_id: conf.id });
+      toast.success("Conferência cancelada");
+      setConfirmCancelar(false);
+      setConf(null);
+      setItens(new Map());
+    } catch {
       toast.error("Erro ao cancelar");
-      return;
     }
-    toast.success("Conferência cancelada");
-    setConfirmCancelar(false);
-    setConf(null);
-    setItens(new Map());
   };
 
   const produtosFiltrados = useMemo(
@@ -400,6 +303,19 @@ const ConferenciaEstoque = ({
   const totalGeral = produtos.length;
   const totalConferidosGeral = produtos.filter((p) => isConferido(itens, p.produto_id)).length;
   const totalPendentesGeral = totalGeral - totalConferidosGeral;
+
+  if (authLoading || (!!user && acesso.isPending)) {
+    return <Card><CardContent className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin" /></CardContent></Card>;
+  }
+  if (!user) {
+    return <Card><CardContent className="py-6 text-sm text-muted-foreground">Entre com sua conta administrativa para usar a conferência de estoque.</CardContent></Card>;
+  }
+  if (acesso.error) {
+    return <Card><CardContent className="py-6" role="alert">Não foi possível verificar o acesso administrativo. Nenhuma conferência foi carregada.</CardContent></Card>;
+  }
+  if (acesso.data !== true) {
+    return <Card><CardContent className="py-6" role="alert">Sua conta não está autorizada a usar conferências de estoque.</CardContent></Card>;
+  }
 
   if (loading) {
     return (
@@ -567,7 +483,7 @@ const ConferenciaEstoque = ({
                             variant="outline"
                             size="sm"
                             className="h-8 gap-1"
-                            onClick={() => onAdicionar(p.produto_id)}
+                            onClick={() => onAdicionar(p.produto_id, conf.id)}
                             title="Adicionar quantidade ao estoque"
                           >
                             <Plus className="h-3.5 w-3.5" />
@@ -579,7 +495,7 @@ const ConferenciaEstoque = ({
                             variant="outline"
                             size="sm"
                             className="h-8 gap-1 text-destructive hover:text-destructive"
-                            onClick={() => onRemover(p.produto_id)}
+                            onClick={() => onRemover(p.produto_id, conf.id)}
                             title="Remover quantidade do estoque"
                           >
                             <Minus className="h-3.5 w-3.5" />
@@ -596,7 +512,7 @@ const ConferenciaEstoque = ({
                           <Ruler className="h-3.5 w-3.5" />
                           Quantidade real
                         </Button>
-                        {actionSlot?.(p.produto_id)}
+                        {actionSlot?.(p.produto_id, conf.id)}
                       </div>
                     </div>
                     {it && it.quantidade_real !== null && renderDivergenciaBlock(it)}
@@ -660,7 +576,7 @@ const ConferenciaEstoque = ({
                             </span>
                           )}
                         </label>
-                        {actionSlot?.(p.produto_id)}
+                        {actionSlot?.(p.produto_id, conf.id)}
                       </li>
                     );
                   })}
@@ -756,15 +672,9 @@ const ConferenciaEstoque = ({
                   onChange={(e) => setQtdRealValor(e.target.value)}
                   autoFocus
                 />
-                {qtdRealValor !== "" && !Number.isNaN(parseInt(qtdRealValor)) && (
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Diferença:{" "}
-                    <span className="font-medium">
-                      {parseInt(qtdRealValor) - qtdRealProduto.quantidade > 0 ? "+" : ""}
-                      {parseInt(qtdRealValor) - qtdRealProduto.quantidade}
-                    </span>
-                  </p>
-                )}
+                <p className="text-xs text-muted-foreground mt-1">
+                  A diferença será calculada com a quantidade atual no momento do salvamento.
+                </p>
               </div>
               <div>
                 <Label htmlFor="qtd-real-obs">Observação (opcional)</Label>

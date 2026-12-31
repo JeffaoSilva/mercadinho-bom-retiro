@@ -30,6 +30,7 @@ import { playBeep } from "@/utils/beep";
 import { correspondeNomeOuCodigo } from "@/utils/buscaTexto";
 import { MoneyInput } from "@/components/MoneyInput";
 import { useLongPressCopy } from "@/hooks/useLongPressCopy";
+import { registrarEventoConferencia } from "@/services/conferencias";
 
 interface Produto {
   id: number;
@@ -43,6 +44,11 @@ interface Produto {
   alerta_estoque_baixo_ativo: boolean;
   alerta_estoque_baixo_min: number;
 }
+
+const parseConferenciaId = (value: string | null) => {
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : null;
+};
 
 const AdminProdutos = () => {
   const navigate = useNavigate();
@@ -58,6 +64,7 @@ const AdminProdutos = () => {
   // Dialog de novo/editar produto
   const [showDialog, setShowDialog] = useState(false);
   const [editingProduto, setEditingProduto] = useState<Produto | null>(null);
+  const [conferenciaContextoId, setConferenciaContextoId] = useState<number | null>(null);
   const [showCameraScanner, setShowCameraScanner] = useState(false);
   const [form, setForm] = useState({
     nome: "",
@@ -200,7 +207,7 @@ const AdminProdutos = () => {
     const id = parseInt(editarParam);
     const produto = produtos.find((p) => p.id === id);
     if (produto) {
-      openEdit(produto);
+      openEdit(produto, parseConferenciaId(searchParams.get("conferencia")));
       const next = new URLSearchParams(searchParams);
       next.delete("editar");
       setSearchParams(next, { replace: true });
@@ -214,6 +221,7 @@ const AdminProdutos = () => {
     const id = parseInt(entradaParam);
     const produto = produtos.find((p) => p.id === id);
     if (produto) {
+      setConferenciaContextoId(parseConferenciaId(searchParams.get("conferencia")));
       setProdutoEntrada(produto);
       setEntradaProdutoForm({
         quantidadeTotal: "",
@@ -249,6 +257,7 @@ const AdminProdutos = () => {
   });
 
   const openNew = () => {
+    setConferenciaContextoId(null);
     setEditingProduto(null);
     setForm({ nome: "", codigo_barras: "", preco_compra: null, preco_venda: null, ativo: true, alerta_estoque_baixo_ativo: false, alerta_estoque_baixo_min: "2" });
     setShowEntradaInicial(true);
@@ -265,7 +274,8 @@ const AdminProdutos = () => {
     setShowDialog(true);
   };
 
-  const openEdit = (produto: Produto) => {
+  const openEdit = (produto: Produto, conferenciaId: number | null = null) => {
+    setConferenciaContextoId(conferenciaId);
     setEditingProduto(produto);
     setForm({
       nome: produto.nome,
@@ -298,7 +308,7 @@ const AdminProdutos = () => {
     const precoVendaNum = entrada.precoVendaEntrada ?? 0;
 
     // A) Inserir histórico em entradas_estoque
-    const { error: entradaError } = await supabase.from("entradas_estoque").insert({
+    const { data: entradaRegistrada, error: entradaError } = await supabase.from("entradas_estoque").insert({
       produto_id: produtoId,
       quantidade_total: qtdTotal,
       preco_compra_entrada: precoCompraNum,
@@ -306,9 +316,9 @@ const AdminProdutos = () => {
       rateio_central: central,
       rateio_bom_retiro: bomRetiro,
       rateio_sao_francisco: saoFrancisco,
-    });
+    }).select("id").single();
 
-    if (entradaError) throw entradaError;
+    if (entradaError || !entradaRegistrada) throw entradaError || new Error("Entrada não registrada");
 
     // B) Atualizar produto com novos preços e quantidade central
     const { data: produtoAtual, error: leituraProdutoError } = await supabase
@@ -322,7 +332,9 @@ const AdminProdutos = () => {
       if (!produtoAtual) throw new Error("Produto não encontrado para reposição");
     }
 
-    const novaQtdCentral = (produtoAtual?.quantidade_atual || 0) + central;
+    const quantidadeCentralAntes = produtoAtual?.quantidade_atual || 0;
+    const novaQtdCentral = quantidadeCentralAntes + central;
+    const antes = { produto_id: produtoId, quantidade_central: quantidadeCentralAntes };
 
     const { error: produtoError } = await supabase
       .from("produtos")
@@ -400,6 +412,23 @@ const AdminProdutos = () => {
         console.error("Erro ao criar lote:", loteError);
       }
     }
+
+    return {
+      id: entradaRegistrada.id,
+      antes,
+      depois: {
+        entrada_id: entradaRegistrada.id,
+        produto_id: produtoId,
+        quantidade_total: qtdTotal,
+        quantidade_central: novaQtdCentral,
+        rateio_central: central,
+        rateio_bom_retiro: bomRetiro,
+        rateio_sao_francisco: saoFrancisco,
+        preco_compra: precoCompraNum,
+        preco_venda: precoVendaNum,
+        validade: entrada.validade || null,
+      },
+    };
   };
 
   const handleSave = async () => {
@@ -433,9 +462,19 @@ const AdminProdutos = () => {
     }
 
     setSalvando(true);
+    const chaveEvento = globalThis.crypto?.randomUUID?.();
 
     try {
     if (editingProduto) {
+      const antes = {
+        nome: editingProduto.nome,
+        codigo_barras: editingProduto.codigo_barras,
+        preco_compra: editingProduto.preco_compra,
+        preco_venda: editingProduto.preco_venda,
+        ativo: editingProduto.ativo,
+        alerta_estoque_baixo_ativo: editingProduto.alerta_estoque_baixo_ativo,
+        alerta_estoque_baixo_min: editingProduto.alerta_estoque_baixo_min,
+      };
       // Atualizar produto existente
       const { error } = await supabase
         .from("produtos")
@@ -461,6 +500,20 @@ const AdminProdutos = () => {
         }
       }
 
+      if (conferenciaContextoId) {
+        try {
+          await registrarEventoConferencia({
+            conferenciaId: conferenciaContextoId,
+            produtoId: editingProduto.id,
+            acao: "edicao",
+            antes,
+            depois: { produto_id: editingProduto.id, ...payload },
+            chaveIdempotencia: chaveEvento,
+          });
+        } catch {
+          toast.warning("Produto atualizado, mas não foi possível vincular a edição à conferência.");
+        }
+      }
       toast.success("Produto atualizado");
     } else {
       // Criar novo produto com entrada inicial
@@ -512,7 +565,22 @@ const AdminProdutos = () => {
         }
 
         try {
-          await executarEntrada(novoProduto.id, entradaFormFinal);
+          const resultadoEntrada = await executarEntrada(novoProduto.id, entradaFormFinal);
+          if (conferenciaContextoId) {
+            try {
+              await registrarEventoConferencia({
+                conferenciaId: conferenciaContextoId,
+                produtoId: novoProduto.id,
+                acao: "entrada",
+                antes: resultadoEntrada.antes,
+                depois: resultadoEntrada.depois,
+                operacaoTipo: "entrada",
+                operacaoId: resultadoEntrada.id,
+              });
+            } catch {
+              toast.warning("Entrada concluída, mas não foi possível vinculá-la à conferência.");
+            }
+          }
           toast.success("Produto criado com entrada registrada");
         } catch (err: any) {
           console.error("Erro ao registrar entrada:", err);
@@ -540,6 +608,7 @@ const AdminProdutos = () => {
       }
     }
 
+    setConferenciaContextoId(null);
     setShowDialog(false);
     loadProdutos();
     focusCodigoEntrada();
@@ -594,6 +663,7 @@ const AdminProdutos = () => {
         ...produto,
         quantidade_total: produto.quantidade_atual, // Will be updated after load
       };
+      setConferenciaContextoId(null);
       setProdutoEntrada(produtoComTotal);
       setEntradaProdutoForm({
         quantidadeTotal: "",
@@ -658,13 +728,29 @@ const AdminProdutos = () => {
     setSalvandoEntrada(true);
 
     try {
-      await executarEntrada(produtoEntrada.id, entradaProdutoForm, true);
+      const resultadoEntrada = await executarEntrada(produtoEntrada.id, entradaProdutoForm, true);
+      if (conferenciaContextoId) {
+        try {
+          await registrarEventoConferencia({
+            conferenciaId: conferenciaContextoId,
+            produtoId: produtoEntrada.id,
+            acao: "entrada",
+            antes: resultadoEntrada.antes,
+            depois: resultadoEntrada.depois,
+            operacaoTipo: "entrada",
+            operacaoId: resultadoEntrada.id,
+          });
+        } catch {
+          toast.warning("Entrada concluída, mas não foi possível vinculá-la à conferência.");
+        }
+      }
       setSucessoEntrada(true);
       toast.success("Entrada registrada com sucesso!");
 
       setTimeout(() => {
         setSucessoEntrada(false);
         setShowEntradaDialog(false);
+        setConferenciaContextoId(null);
         setProdutoEntrada(null);
         loadProdutos();
         setKeyboardOpen(false);
@@ -870,6 +956,7 @@ const AdminProdutos = () => {
       <Dialog open={showDialog} onOpenChange={(open) => {
         setShowDialog(open);
         if (!open) {
+          setConferenciaContextoId(null);
           focusCodigoEntrada();
           const voltar = searchParams.get("voltar");
           if (voltar) {
@@ -1059,7 +1146,7 @@ const AdminProdutos = () => {
             )}
 
             <div className="flex gap-2 pt-4">
-              <Button variant="outline" className="flex-1" onClick={() => setShowDialog(false)}>
+              <Button variant="outline" className="flex-1" onClick={() => { setConferenciaContextoId(null); setShowDialog(false); }}>
                 Cancelar
               </Button>
               <Button className="flex-1" onClick={handleSave} disabled={salvando}>
@@ -1075,6 +1162,7 @@ const AdminProdutos = () => {
       <Dialog open={showEntradaDialog} onOpenChange={(open) => {
         setShowEntradaDialog(open);
         if (!open) {
+          setConferenciaContextoId(null);
           focusCodigoEntrada();
           const voltar = searchParams.get("voltar");
           if (voltar) {
